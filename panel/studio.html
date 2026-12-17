@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Студия орбитальных визуализаций</title>
+  <style>
+    :root {
+      --bg: #16181c;
+      --panel: #1e2126;
+      --panel-2: #24272e;
+      --line: #343842;
+      --text: #d6d9df;
+      --muted: #8b909a;
+      --dim: #677080;
+      --amber: #c9a35c;
+      --amber-hover: #d9b46b;
+      --ok: #7cb08a;
+      --err: #c96e6e;
+      --radius: 6px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 40px; }
+    header.top {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 18px;
+    }
+    header.top h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.01em; margin: 0; color: #eef0f4; }
+    header.top .sub { color: var(--muted); font-size: 12px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+    }
+    .card + .card { margin-top: 14px; }
+    .card h2 {
+      font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); margin: 0 0 10px;
+    }
+    .video-shell {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+      border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+    }
+    .video-shell video { width: 100%; height: 100%; display: block; }
+    .placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: var(--dim); font-size: 12px; letter-spacing: 0.04em; text-align: center; padding: 16px;
+    }
+    .strip {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    }
+    .strip button.clip {
+      appearance: none; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 4px; padding: 6px 9px; font-size: 11px; cursor: pointer; font-variant-numeric: tabular-nums;
+      max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .strip button.clip:hover { border-color: var(--amber); }
+    .strip button.clip.selected { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); color: #f0e6d2; }
+    .strip .empty { color: var(--dim); font-size: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); flex: 1 1 120px; min-width: 0; }
+    label.field .unit { color: var(--dim); font-weight: 400; }
+    input[type="number"], input[type="text"], select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 4px; padding: 6px 8px; font-size: 13px; width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--amber); }
+    button.cta {
+      appearance: none; background: var(--amber); color: #1a1c20; border: 1px solid var(--amber);
+      border-radius: 4px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    button.cta:hover { background: var(--amber-hover); border-color: var(--amber-hover); }
+    button.cta:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.ghost {
+      appearance: none; background: transparent; color: var(--text); border: 1px solid var(--line);
+      border-radius: 4px; padding: 7px 12px; font-size: 12px; cursor: pointer;
+    }
+    button.ghost:hover { border-color: var(--amber); color: var(--amber); }
+    a.link {
+      color: var(--amber); text-decoration: none; font-size: 12px;
+      border-bottom: 1px solid transparent; padding-bottom: 1px;
+    }
+    a.link:hover { border-bottom-color: var(--amber); }
+    .stack > * + * { margin-top: 12px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } }
+    .notes { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    .notes strong { color: var(--text); font-weight: 600; }
+    .job-status { font-size: 12px; color: var(--muted); margin-top: 8px; min-height: 18px; }
+    .job-status.err { color: var(--err); }
+    .job-status.ok { color: var(--ok); }
+    .job-status .pb { color: var(--dim); margin-left: 6px; }
+    .tag {
+      display: inline-block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted);
+      margin-left: 6px; vertical-align: middle; font-weight: 500;
+    }
+    .tag.warn { color: var(--amber); border-color: var(--amber); }
+    .tag.off { color: var(--dim); border-color: var(--line); }
+    .divider { height: 1px; background: var(--line); margin: 14px 0; }
+    .preset-desc { font-size: 11px; color: var(--dim); margin-top: 4px; }
+    details.adv summary {
+      cursor: pointer; font-size: 11px; color: var(--muted); list-style: none;
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    details.adv summary::-webkit-details-marker { display: none; }
+    details.adv summary:before { content: "▸ "; }
+    details.adv[open] summary:before { content: "▾ "; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+    .actions .grow { flex: 1 1 auto; }
+    .muted { color: var(--muted); }
+    .dim { color: var(--dim); }
+    .mono { font-variant-numeric: tabular-nums; }
+    .warn-banner {
+      background: rgba(201, 163, 92, 0.08); border: 1px solid rgba(201, 163, 92, 0.35);
+      color: #d9c189; border-radius: 4px; padding: 8px 10px; font-size: 11.5px;
+    }
+    .warn-banner.off { background: transparent; border-color: var(--line); color: var(--dim); }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Студия орбитальных визуализаций</h1>
+      <div class="sub">Архивы расчётов и готовые видео</div>
+    </div>
+    <div class="sub mono" id="env-hint">—</div>
+  </header>
+
+  <div class="layout">
+
+    <section aria-label="Просмотр и архив">
+      <div class="card">
+        <h2>Просмотр</h2>
+        <div class="strip" id="clips" role="group" aria-label="Готовые клипы"></div>
+        <div class="video-shell" id="video-shell">
+          <video id="player" controls playsinline preload="metadata"></video>
+          <div class="placeholder" id="video-placeholder">Нет доступных архивных клипов</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2 style="margin-bottom:8px">Архив запусков</h2>
+        <div class="row" style="align-items:stretch">
+          <label class="field" style="flex: 1 1 200px;">
+            <span>Выбранный запуск</span>
+            <select id="archive-select"></select>
+          </label>
+          <button class="cta" id="render-existing" type="button">Отрендерить существующий</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <a class="link" id="immersive-link" href="#" target="_blank" rel="noopener">Открыть интерактивную 3D-сцену ↗</a>
+        </div>
+        <div class="job-status" id="archive-status"></div>
+      </div>
+
+      <div id="impact-scenario" class="card">
+        <h2>Параметры сценария</h2>
+
+        <div class="stack">
+          <div class="grid2">
+            <label class="field">
+              <span>Планета или спутник</span>
+              <select id="preset-select"></select>
+            </label>
+          </div>
+          <div class="preset-desc" id="preset-desc"></div>
+          <div class="warn-banner off" id="planet-warning"></div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Масса Земли <span class="unit">кг</span></span>
+              <input type="number" id="earth-mass" step="any" min="0" value="5.972e24">
+            </label>
+            <label class="field">
+              <span>Масса импактора <span class="unit">кг</span></span>
+              <input type="number" id="imp-mass" step="any" min="0" value="6.4e23">
+            </label>
+            <label class="field">
+              <span>Радиус импактора <span class="unit">м</span></span>
+              <input type="number" id="imp-radius" step="any" min="0" value="1.7e6">
+            </label>
+            <label class="field">
+              <span>Фактор разделения</span>
+              <input type="number" id="separation" step="any" min="0" value="1.0005">
+            </label>
+            <label class="field">
+              <span>Угол при контакте <span class="unit">°</span></span>
+              <input type="number" id="angle" step="any" value="45">
+            </label>
+            <label class="field">
+              <span>v_inf <span class="unit">м/с</span></span>
+              <input type="number" id="vinf" step="any" value="0">
+            </label>
+            <label class="field">
+              <span>Спин Земли <span class="unit">рад/с</span></span>
+              <input type="number" id="earth-spin" step="any" value="0">
+            </label>
+            <label class="field">
+              <span>Спин импактора <span class="unit">рад/с</span></span>
+              <input type="number" id="imp-spin" step="any" value="0">
+            </label>
+            <label class="field">
+              <span>Шагов интегрирования</span>
+              <input type="number" id="steps" step="1" min="1" value="32">
+            </label>
+            <label class="field">
+              <span>max_dt <span class="unit">с</span></span>
+              <input type="number" id="max-dt" step="any" min="0" value="2">
+            </label>
+            <label class="field">
+              <span>Частиц</span>
+              <input type="number" id="count" step="1" min="1" value="4096">
+            </label>
+            <label class="field">
+              <span>Стиль рендера</span>
+              <select id="style-select">
+                <option value="surface">Поверхность</option>
+                <option value="scientific">Научный</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="actions">
+            <button class="cta" id="run-impact" type="button">Рассчитать и отрендерить</button>
+            <span class="grow"></span>
+            <span class="dim" style="font-size:11px">короткий тестовый прогон · не валидация</span>
+          </div>
+          <div class="job-status" id="impact-status"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="Пояснения">
+<nav class="card stack notes" aria-label="Сценарии">
+  <h2>Сценарии</h2>
+  <a class="link" href="/accretion">Зарождение планет</a>
+  <a class="link" href="#impact-scenario">Столкновение планет</a>
+  <a class="link" href="/tidal">Приливное разрушение Луны</a>
+  <p>Приливная сцена использует исходную узловую модель Луны.</p>
+</nav>
+      <div class="card">
+        <h2>Состояние каталога</h2>
+        <div class="notes" id="catalog-state">Загрузка…</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const setText = (el, t) => { if (el) el.textContent = t; };
+  const enc = encodeURIComponent;
+
+  const els = {
+    player: $("player"),
+    placeholder: $("video-placeholder"),
+    clips: $("clips"),
+    archiveSelect: $("archive-select"),
+    renderExisting: $("render-existing"),
+    immersiveLink: $("immersive-link"),
+    archiveStatus: $("archive-status"),
+    presetSelect: $("preset-select"),
+    presetDesc: $("preset-desc"),
+    planetWarning: $("planet-warning"),
+    earthMass: $("earth-mass"),
+    impMass: $("imp-mass"),
+    impRadius: $("imp-radius"),
+    separation: $("separation"),
+    angle: $("angle"),
+    vinf: $("vinf"),
+    earthSpin: $("earth-spin"),
+    impSpin: $("imp-spin"),
+    steps: $("steps"),
+    maxDt: $("max-dt"),
+    count: $("count"),
+    styleSelect: $("style-select"),
+    runImpact: $("run-impact"),
+    impactStatus: $("impact-status"),
+    notes: $("notes"),
+    catalogState: $("catalog-state"),
+    envHint: $("env-hint"),
+  };
+
+  const state = {
+    runs: [],
+    presets: [],
+    renders: [],
+    catalog: null,
+    selectedRun: null,
+    selectedClip: null,
+    preset: null,
+    busy: false,
+    pollTimer: null,
+  };
+
+  async function fetchJSON(url, opts) {
+    const res = await fetch(url, Object.assign({ headers: { "Accept": "application/json" } }, opts || {}));
+    if (!res.ok) throw new Error("HTTP " + res.status + " " + url);
+    return res.json();
+  }
+
+  async function loadCatalog() {
+    setText(els.catalogState, "Загрузка каталога…");
+    try {
+      const [runs, catalog] = await Promise.all([
+        fetchJSON("/api/runs"),
+        fetchJSON("/api/studio/catalog")
+      ]);
+      state.runs = Array.isArray(runs) ? runs.slice() : [];
+      state.catalog = catalog || {};
+      state.presets = Array.isArray(state.catalog.presets) ? state.catalog.presets : [];
+      state.renders = Array.isArray(state.catalog.renders) ? state.catalog.renders.slice().sort((a,b) => (a.model_seconds || 0) - (b.model_seconds || 0)) : [];
+
+      renderArchiveSelect();
+      renderPresets();
+      renderClips();
+      pickDefaults();
+      renderCatalogState();
+      updatePlanetAvailability();
+      updateImmersiveLink();
+    } catch (err) {
+      setText(els.catalogState, "Не удалось загрузить каталог: " + err.message);
+      setText(els.archiveStatus, "Сервис каталога недоступен.");
+      els.archiveStatus.classList.add("err");
+    }
+  }
+
+  function renderArchiveSelect() {
+    const sel = els.archiveSelect;
+    sel.innerHTML = "";
+    if (!state.runs.length) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "— нет архивных запусков —";
+      sel.appendChild(o);
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    state.runs.forEach((id, idx) => {
+      const o = document.createElement("option");
+      o.value = id;
+      const label = id.length > 34 ? id.slice(0, 31) + "…" : id;
+      o.textContent = label;
+      sel.appendChild(o);
+    });
+  }
+
+  function renderPresets() {
+    const sel = els.presetSelect;
+    sel.innerHTML = "";
+    if (!state.presets.length) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "— нет пресетов —";
+      sel.appendChild(o);
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    state.presets.forEach((p) => {
+      const o = document.createElement("option");
+      o.value = p.id;
+      o.textContent = p.label || p.id;
+      sel.appendChild(o);
+    });
+
+    const theia = state.presets.find(p => String(p.id).toLowerCase().includes("theia"));
+    sel.value = (theia ? theia.id : state.presets[state.presets.length - 1].id);
+    applyPreset(sel.value, true);
+  }
+
+  function applyPreset(id, overwriteFields) {
+    const p = state.presets.find(x => x.id === id);
+    state.preset = p || null;
+    if (!p) {
+      setText(els.presetDesc, "");
+      return;
+    }
+    setText(els.presetDesc,
+      (p.label || p.id) +
+      (typeof p.mass === "number" ? " · m ≈ " + fmtSci(p.mass) + " кг" : "") +
+      (typeof p.radius === "number" ? " · r ≈ " + fmtSci(p.radius) + " м" : "") +
+      (p.rocky ? " · скалистый" : " · газовый")
+    );
+    if (overwriteFields) {
+      if (typeof p.mass === "number") els.impMass.value = String(p.mass);
+      if (typeof p.radius === "number") els.impRadius.value = String(p.radius);
+    }
+  }
+
+  function updatePlanetAvailability() {
+    const p = state.preset;
+    const rocky = !!(p && p.rocky);
+
+    els.planetWarning.classList.toggle("off", rocky);
+    if (rocky) {
+      setText(els.planetWarning, "");
+      els.planetWarning.style.display = "none";
+    } else if (p) {
+      els.planetWarning.style.display = "";
+      setText(els.planetWarning,
+        "Для газовых и ледяных гигантов требуется модель вещества, которой пока нет.");
+    } else {
+      els.planetWarning.style.display = "none";
+    }
+
+    if (!rocky && p) {
+      const matching = archivedStylesForPreset(p.id);
+      if (matching.length) {
+        const current = els.styleSelect.value;
+        els.styleSelect.innerHTML = "";
+        matching.forEach((s) => {
+          const o = document.createElement("option");
+          o.value = s;
+          o.textContent = (s === "surface" ? "Поверхность" : s === "scientific" ? "Научный" : s);
+          els.styleSelect.appendChild(o);
+        });
+        if (matching.includes(current)) els.styleSelect.value = current;
+      }
+    } else {
+
+      if (els.styleSelect.options.length !== 2) {
+        els.styleSelect.innerHTML = "";
+        [["surface", "Поверхность"], ["scientific", "Научный"]].forEach(([v, l]) => {
+          const o = document.createElement("option");
+          o.value = v; o.textContent = l;
+          els.styleSelect.appendChild(o);
+        });
+      }
+    }
+  }
+
+  function archivedStylesForPreset(presetId) {
+    const set = new Set();
+    state.renders.forEach(r => {
+      if (String(r.run_id) && (r.preset === presetId || r.planet === presetId)) {
+        if (r.style) set.add(String(r.style));
+      }
+    });
+    return Array.from(set);
+  }
+
+  function renderClips() {
+    els.clips.innerHTML = "";
+    if (!state.renders.length) {
+      const e = document.createElement("span");
+      e.className = "empty";
+      e.textContent = "Готовые клипы появятся здесь после рендера.";
+      els.clips.appendChild(e);
+      hideVideo();
+      return;
+    }
+    state.renders.forEach((r, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "clip";
+      btn.dataset.idx = String(i);
+      btn.title = r.filename + (r.style ? " · " + r.style : "");
+      const label = (state.presets.find(p => p.id === r.planet)?.label || r.planet || "Земля–Тейя") + " · " + (r.style === "surface" ? "Поверхности" : "Частицы") + (Number.isFinite(r.model_seconds) ? " · " + r.model_seconds.toFixed(2) + " с" : "");
+      btn.textContent = label.length > 42 ? label.slice(0, 39) + "…" : label;
+      btn.addEventListener("click", () => selectClip(i));
+      els.clips.appendChild(btn);
+    });
+  }
+
+  function selectClip(idx) {
+    const r = state.renders[idx];
+    if (!r) return;
+    state.selectedClip = idx;
+    [...els.clips.querySelectorAll("button.clip")].forEach((b) => {
+      b.classList.toggle("selected", Number(b.dataset.idx) === idx);
+    });
+
+    if (r.style) {
+      els.styleSelect.value = String(r.style);
+    }
+    showVideo(r.filename);
+
+    if (r.run_id && state.runs.includes(r.run_id)) {
+      els.archiveSelect.value = r.run_id;
+      state.selectedRun = r.run_id;
+      updateImmersiveLink();
+    }
+  }
+
+  function showVideo(filename) {
+    if (!filename) { hideVideo(); return; }
+    const url = "/api/studio/media/" + enc(filename);
+    els.placeholder.style.display = "none";
+    if (els.player.getAttribute("src") !== url) {
+      els.player.pause();
+      els.player.setAttribute("src", url);
+      els.player.load();
+    }
+  }
+
+  function hideVideo() {
+    els.player.pause();
+    els.player.removeAttribute("src");
+    els.player.load();
+    els.placeholder.style.display = "flex";
+    if (!state.renders.length) {
+      setText(els.placeholder, "Нет доступных архивных клипов");
+    } else {
+      setText(els.placeholder, "Выберите клип");
+    }
+  }
+
+  function pickDefaults() {
+
+    if (state.runs.length) {
+      const newest = state.runs[state.runs.length - 1];
+      els.archiveSelect.value = newest;
+      state.selectedRun = newest;
+    } else {
+      state.selectedRun = null;
+    }
+
+    if (state.renders.length) {
+      selectClip(state.renders.length - 1);
+    } else {
+      hideVideo();
+    }
+    updateImmersiveLink();
+  }
+
+  function renderCatalogState() {
+    const parts = [];
+    parts.push("Архивы: " + state.runs.length);
+    parts.push("Клипы: " + state.renders.length);
+    parts.push("Пресеты: " + state.presets.length);
+    setText(els.catalogState, parts.join(" · "));
+  }
+
+  function updateImmersiveLink() {
+    const run = state.selectedRun || (els.archiveSelect && els.archiveSelect.value);
+    if (!run) {
+      els.immersiveLink.style.display = "none";
+      return;
+    }
+    els.immersiveLink.style.display = "";
+    els.immersiveLink.href = "/?run=" + enc(run) + "&view=3d";
+  }
+
+  const STATUS_LABEL = {
+    queued: "в очереди",
+    calculating: "расчёт",
+    rendering: "рендер",
+    done: "готово",
+    error: "ошибка"
+  };
+
+  function setStatus(el, msg, kind) {
+    if (!el) return;
+    el.classList.remove("err", "ok");
+    if (kind === "err") el.classList.add("err");
+    if (kind === "ok") el.classList.add("ok");
+    el.textContent = msg;
+  }
+
+  async function postJob(payload) {
+    const res = await fetch("/api/studio/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      let detail = "HTTP " + res.status;
+      try { const j = await res.json(); if (j && j.error) detail = j.error; } catch (_) {}
+      throw new Error(detail);
+    }
+    return res.json();
+  }
+
+  function pollJob(jobId, statusEl, onDone) {
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+    const started = Date.now();
+    const tick = async () => {
+      try {
+        const j = await fetchJSON("/api/studio/jobs/" + enc(jobId));
+        const st = j.status || "queued";
+        const label = STATUS_LABEL[st] || st;
+        const elapsed = "(" + ((Date.now() - started) / 1000).toFixed(1) + " с)";
+        setStatus(statusEl, "Задача " + jobId.slice(0, 8) + " · " + label + " " + elapsed);
+        if (st === "done") {
+          clearInterval(state.pollTimer); state.pollTimer = null;
+          setStatus(statusEl, "Готово · " + (j.filename || "файл"), "ok");
+          if (j.filename) {
+
+            const idx = state.renders.findIndex(r => r.filename === j.filename);
+            if (idx >= 0) {
+              selectClip(idx);
+            } else if (j.run_id) {
+
+              state.renders.push({ filename: j.filename, run_id: j.run_id, style: els.styleSelect.value });
+              renderClips();
+              selectClip(state.renders.length - 1);
+            }
+          }
+          refreshCatalogQuietly();
+          if (typeof onDone === "function") onDone(j);
+        } else if (st === "error") {
+          clearInterval(state.pollTimer); state.pollTimer = null;
+          setStatus(statusEl, "Ошибка: " + (j.error || "неизвестно"), "err");
+        }
+      } catch (e) {
+        clearInterval(state.pollTimer); state.pollTimer = null;
+        setStatus(statusEl, "Сбой опроса: " + e.message, "err");
+      }
+    };
+    tick();
+    state.pollTimer = setInterval(tick, 1500);
+  }
+
+  async function refreshCatalogQuietly() {
+    try {
+      const catalog = await fetchJSON("/api/studio/catalog");
+      state.catalog = catalog || {};
+      state.presets = Array.isArray(catalog.presets) ? catalog.presets : state.presets;
+      state.renders = Array.isArray(catalog.renders) ? catalog.renders.slice() : state.renders;
+      renderClips();
+      if (state.selectedClip != null && state.renders[state.selectedClip]) {
+        selectClip(state.selectedClip);
+      }
+      renderCatalogState();
+    } catch (_) {   }
+  }
+
+  els.archiveSelect.addEventListener("change", () => {
+    state.selectedRun = els.archiveSelect.value || null;
+    updateImmersiveLink();
+    setStatus(els.archiveStatus, "");
+  });
+
+  els.renderExisting.addEventListener("click", async () => {
+    const run = els.archiveSelect.value;
+    if (!run) { setStatus(els.archiveStatus, "Нет выбранного архива.", "err"); return; }
+    if (state.busy) return;
+    state.busy = true;
+    els.renderExisting.disabled = true;
+    setStatus(els.archiveStatus, "Отправка задачи рендера…");
+    try {
+
+      const j = await postJob({ action: "render", run_id: run, style: els.styleSelect.value || "surface", planet: (state.renders.find(r => r.run_id === run)?.planet || "theia") });
+      if (!j || !j.id) throw new Error("Нет id задачи");
+      setStatus(els.archiveStatus, "Задача " + j.id.slice(0, 8) + " · " + (STATUS_LABEL[j.status] || j.status));
+      pollJob(j.id, els.archiveStatus);
+    } catch (err) {
+      setStatus(els.archiveStatus, "Ошибка: " + err.message, "err");
+    } finally {
+      state.busy = false;
+      els.renderExisting.disabled = false;
+    }
+  });
+
+  els.presetSelect.addEventListener("change", () => {
+    applyPreset(els.presetSelect.value, true);
+    updatePlanetAvailability();
+  });
+
+  function num(el, fallback) {
+    const v = parseFloat(el.value);
+    return Number.isFinite(v) ? v : fallback;
+  }
+
+  els.runImpact.addEventListener("click", async () => {
+    if (state.busy) return;
+    const preset = state.preset;
+    const isGas = preset && !preset.rocky;
+    if (isGas) {
+      const matching = archivedStylesForPreset(preset.id);
+      if (!matching.length) {
+        setStatus(els.impactStatus, "Для этого пресета пока недоступен физический расчёт.", "err");
+        return;
+      }
+    }
+    state.busy = true;
+    els.runImpact.disabled = true;
+    setStatus(els.impactStatus, "Отправка задачи…");
+    const payload = {
+      action: "impact",
+      planet: preset ? preset.id : "theia",
+      earth_mass: num(els.earthMass, 5.972e24),
+      mass: num(els.impMass, 6.4e23),
+      radius: num(els.impRadius, 1.7e6),
+      separation: num(els.separation, 1.01),
+      angle: num(els.angle, 45),
+      v_inf: num(els.vinf, 0),
+      earth_spin: num(els.earthSpin, 0),
+      spin: num(els.impSpin, 0),
+      max_dt: num(els.maxDt, 2),
+      count: Math.round(num(els.count, 1600)),
+      steps: Math.round(num(els.steps, 24)),
+      style: els.styleSelect.value || "surface"
+    };
+    try {
+      const j = await postJob(payload);
+      if (!j || !j.id) throw new Error("Нет id задачи");
+      setStatus(els.impactStatus, "Задача " + j.id.slice(0, 8) + " · " + (STATUS_LABEL[j.status] || j.status));
+      pollJob(j.id, els.impactStatus);
+    } catch (err) {
+      setStatus(els.impactStatus, "Ошибка: " + err.message, "err");
+    } finally {
+      state.busy = false;
+      els.runImpact.disabled = false;
+    }
+  });
+
+  els.player.addEventListener("error", () => {
+    if (els.player.getAttribute("src")) {
+      setText(els.placeholder, "Не удалось загрузить видео");
+      els.placeholder.style.display = "flex";
+    }
+  });
+
+  function fmtSci(n) {
+    if (!Number.isFinite(n)) return "—";
+    if (n === 0) return "0";
+    const exp = Math.floor(Math.log10(Math.abs(n)));
+    const mant = n / Math.pow(10, exp);
+    return mant.toFixed(2) + "·10^" + exp;
+  }
+
+  setText(els.envHint, "Экспериментальная сборка · только для аналитики");
+  loadCatalog();
+})();
+</script>
+</body>
+</html>

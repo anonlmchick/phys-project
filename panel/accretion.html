@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Планетезимальная аккреция (демонстрация)</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --panel: #12161e;
+    --line: #2a3040;
+    --text: #d8dee9;
+    --accent: #6fc3df;
+    --warn: #e8a87c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #panel {
+    width: 300px;
+    min-width: 260px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    color: var(--accent);
+    letter-spacing: 0.3px;
+  }
+  .sub {
+    font-size: 11px;
+    color: #7a8499;
+    margin: 0 0 6px;
+  }
+  .group {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    margin-top: 2px;
+  }
+  label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+  }
+  input[type="range"] {
+    width: 110px;
+    accent-color: var(--accent);
+  }
+  input[type="number"] {
+    width: 68px;
+    background: #1c2230;
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-size: 12px;
+  }
+  .val {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    min-width: 56px;
+    text-align: right;
+  }
+  button {
+    background: #1c2230;
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+    transition: background 0.15s;
+  }
+  button:hover { background: #27303f; }
+  button.primary {
+    background: #1e3a4a;
+    border-color: #2e5a70;
+    color: #bfe6f5;
+  }
+  button.primary:hover { background: #26485c; }
+  .row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    padding: 1px 0;
+  }
+  .stat span:first-child { color: #8b95a8; }
+  .stat span:last-child { color: var(--text); font-weight: 500; }
+  .note {
+    font-size: 10.5px;
+    color: #6b7488;
+    line-height: 1.4;
+    margin: 4px 0 0;
+  }
+  .warn {
+    color: var(--warn);
+    font-size: 10.5px;
+    line-height: 1.4;
+    margin: 4px 0 0;
+  }
+  #canvasWrap {
+    flex: 1;
+    position: relative;
+    background: radial-gradient(ellipse at center, #0d1118 0%, #070910 100%);
+    overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<a href="/studio" style="color:#e2bf7f;margin:12px;display:inline-block">← Все сценарии</a>
+<div id="panel">
+  <h1>Аккреция планетезималей</h1>
+  <p class="sub">Плоская ньютоновская N-частичная модель, а.е. / юлианские годы / M☉</p>
+
+  <div class="group">
+    <div class="row">
+      <button id="btnPause" class="primary">Пауза</button>
+      <button id="btnStep">Шаг</button>
+      <button id="btnReset">Сброс</button>
+    </div>
+    <label>Скорость
+      <input type="range" id="speed" min="0.1" max="4" step="0.1" value="1">
+      <span class="val" id="speedVal">1.0×</span>
+    </label>
+  </div>
+
+  <div class="group">
+    <label>Частиц
+      <input type="number" id="count" min="24" max="192" step="1" value="96">
+    </label>
+    <label>Увеличение радиуса
+      <input type="range" id="enlarge" min="100" max="800" step="10" value="400">
+      <span class="val" id="enlargeVal">400×</span>
+    </label>
+    <p class="note">Множитель увеличивает радиус слияния. Это ускоряет рост тел в учебном расчёте.</p>
+  </div>
+
+  <div class="group">
+    <div class="stat"><span>Время (лет)</span><span id="statTime">0.00</span></div>
+    <div class="stat"><span>Частиц</span><span id="statN">96</span></div>
+    <div class="stat"><span>Слияний</span><span id="statMerges">0</span></div>
+    <div class="stat"><span>Макс. масса (M⊕)</span><span id="statMaxMass">0.00</span></div>
+    <div class="stat"><span>Сохр. массы (отн.)</span><span id="statMassErr">0.0e+0</span></div>
+    <div class="stat"><span>Сумм. тв. масса (M☉)</span><span id="statTotMass">9.0e-6</span></div>
+    <p class="note">Модель учитывает гравитацию и слияния твёрдых тел вокруг неподвижной звезды. Газ и миграция диска исключены.</p>
+  </div>
+</div>
+<div id="canvasWrap"><canvas id="c"></canvas></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const G = 4 * Math.PI * Math.PI;
+  const MSUN = 1.0;
+  const AU = 1.0;
+  const YR = 1.0;
+  const DT = 0.002;
+  const MAX_SUBSTEPS = 12;
+  const DENSITY = 3000;
+  const MSUN_KG = 1.989e30;
+  const AU_M = 1.496e11;
+  const M_EARTH_MSUN = 3.003e-6;
+
+  function radiusAU(massMsun, enlarge) {
+
+    const massKg = massMsun * MSUN_KG;
+    const vol = massKg / DENSITY;
+    const rM = Math.cbrt(3 * vol / (4 * Math.PI));
+    return (rM / AU_M) * enlarge;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  let SEED = 0x9E3779B9;
+
+  let particles = [];
+  let simTime = 0;
+  let mergeCount = 0;
+  let paused = false;
+  let speed = 1.0;
+  let enlargeFactor = 400;
+  let initialCount = 96;
+  let totalSolidMass = 9e-6;
+  let accumulator = 0;
+  let lastTimestamp = null;
+  let animId = null;
+
+  const elTime = document.getElementById("statTime");
+  const elN = document.getElementById("statN");
+  const elMerges = document.getElementById("statMerges");
+  const elMaxMass = document.getElementById("statMaxMass");
+  const elMassErr = document.getElementById("statMassErr");
+  const elTotMass = document.getElementById("statTotMass");
+  const elCount = document.getElementById("count");
+  const elEnlarge = document.getElementById("enlarge");
+  const elEnlargeVal = document.getElementById("enlargeVal");
+  const elSpeed = document.getElementById("speed");
+  const elSpeedVal = document.getElementById("speedVal");
+  const btnPause = document.getElementById("btnPause");
+  const btnStep = document.getElementById("btnStep");
+  const btnReset = document.getElementById("btnReset");
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  const wrap = document.getElementById("canvasWrap");
+
+  let rand;
+
+  function initParticles(count, enlarge, seed) {
+    rand = mulberry32(seed);
+    particles = [];
+    mergeCount = 0;
+    simTime = 0;
+    accumulator = 0;
+
+    const perMass = totalSolidMass / count;
+
+    const rMin = 0.7, rMax = 1.6;
+    for (let i = 0; i < count; i++) {
+
+      const r = rMin + (rMax - rMin) * rand();
+      const theta = rand() * 2 * Math.PI;
+      const x = r * Math.cos(theta);
+      const y = r * Math.sin(theta);
+
+      const vCirc = Math.sqrt(G * MSUN / r);
+      const spread = 1 + (rand() * 2 - 1) * 0.03;
+      const vx = -vCirc * Math.sin(theta) * spread;
+      const vy =  vCirc * Math.cos(theta) * spread;
+
+      const rEff = radiusAU(perMass, enlarge);
+      particles.push({
+        x, y, vx, vy,
+        mass: perMass,
+        rEff: rEff,
+        rPhys: radiusAU(perMass, 1)
+      });
+    }
+    enlargeFactor = enlarge;
+    initialCount = count;
+    totalSolidMass = count * perMass;
+
+    let msum = 0;
+    for (const p of particles) msum += p.mass;
+    totalSolidMass = msum;
+    elTotMass.textContent = totalSolidMass.toExponential(2);
+    updateStats();
+  }
+
+  function computeAccelerations() {
+    const n = particles.length;
+    const ax = new Float64Array(n);
+    const ay = new Float64Array(n);
+    const soft2 = 1e-8;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const pi = particles[i], pj = particles[j];
+        let dx = pj.x - pi.x;
+        let dy = pj.y - pi.y;
+        let d2 = dx*dx + dy*dy + soft2;
+        let invD = 1 / Math.sqrt(d2);
+        let invD3 = invD * invD * invD;
+        let f = G * invD3;
+        let fx = f * dx;
+        let fy = f * dy;
+        ax[i] += fx * pj.mass;
+        ay[i] += fy * pj.mass;
+        ax[j] -= fx * pi.mass;
+        ay[j] -= fy * pi.mass;
+      }
+
+      const pi = particles[i];
+      let dx = -pi.x;
+      let dy = -pi.y;
+      let d2 = dx*dx + dy*dy + soft2;
+      let invD = 1 / Math.sqrt(d2);
+      let invD3 = invD * invD * invD;
+      ax[i] += G * MSUN * invD3 * dx;
+      ay[i] += G * MSUN * invD3 * dy;
+    }
+    return { ax, ay };
+  }
+
+  function kickStep(ax, ay) {
+    for (let i = 0; i < particles.length; i++) {
+      particles[i].vx += ax[i] * DT * 0.5;
+      particles[i].vy += ay[i] * DT * 0.5;
+    }
+  }
+
+  function driftStep() {
+    for (let i = 0; i < particles.length; i++) {
+      particles[i].x += particles[i].vx * DT;
+      particles[i].y += particles[i].vy * DT;
+    }
+  }
+
+  function handleMerges() {
+    const n = particles.length;
+    const removed = new Uint8Array(n);
+    let mergedAny = false;
+
+    for (let i = 0; i < n; i++) {
+      if (removed[i]) continue;
+      for (let j = i + 1; j < n; j++) {
+        if (removed[j]) continue;
+        const pi = particles[i], pj = particles[j];
+        let dx = pj.x - pi.x;
+        let dy = pj.y - pi.y;
+        let sep = Math.sqrt(dx*dx + dy*dy);
+        let sumR = pi.rEff + pj.rEff;
+        if (sep < sumR) {
+
+          const mTot = pi.mass + pj.mass;
+          const cx = (pi.x * pi.mass + pj.x * pj.mass) / mTot;
+          const cy = (pi.y * pi.mass + pj.y * pj.mass) / mTot;
+          const vx = (pi.vx * pi.mass + pj.vx * pj.mass) / mTot;
+          const vy = (pi.vy * pi.mass + pj.vy * pj.mass) / mTot;
+          pi.mass = mTot;
+          pi.x = cx; pi.y = cy;
+          pi.vx = vx; pi.vy = vy;
+          pi.rEff = radiusAU(mTot, enlargeFactor);
+          pi.rPhys = radiusAU(mTot, 1);
+          removed[j] = 1;
+          mergeCount++;
+          mergedAny = true;
+        }
+      }
+    }
+    if (mergedAny) {
+      const newParts = [];
+      for (let i = 0; i < n; i++) {
+        if (!removed[i]) newParts.push(particles[i]);
+      }
+      particles = newParts;
+    }
+  }
+
+  function stepOnce() {
+    const { ax, ay } = computeAccelerations();
+    kickStep(ax, ay);
+    driftStep();
+    const acc2 = computeAccelerations();
+    kickStep(acc2.ax, acc2.ay);
+    simTime += DT;
+    handleMerges();
+  }
+
+  function updateStats() {
+    elTime.textContent = simTime.toFixed(2);
+    elN.textContent = particles.length;
+    elMerges.textContent = mergeCount;
+    let maxM = 0, msum = 0;
+    for (const p of particles) {
+      if (p.mass > maxM) maxM = p.mass;
+      msum += p.mass;
+    }
+    elMaxMass.textContent = (maxM / M_EARTH_MSUN).toFixed(2);
+    const massErr = (msum - totalSolidMass) / totalSolidMass;
+    elMassErr.textContent = massErr.toExponential(1);
+    elTotMass.textContent = totalSolidMass.toExponential(2);
+  }
+
+  function render() {
+    const w = canvas.width, h = canvas.height;
+
+    const viewAU = 2.2;
+    const scale = Math.min(w, h) / (2 * viewAU);
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w/2, h/2);
+
+    ctx.strokeStyle = "#1a2230";
+    ctx.lineWidth = 1;
+    for (const rAU of [0.7, 1.0, 1.3, 1.6, 2.0]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, rAU * scale, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+
+    const starGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    starGrad.addColorStop(0, "rgba(255, 240, 190, 0.95)");
+    starGrad.addColorStop(0.6, "rgba(240, 200, 100, 0.35)");
+    starGrad.addColorStop(1, "rgba(240, 200, 100, 0)");
+    ctx.fillStyle = starGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = "#ffe9a8";
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, 2 * Math.PI);
+    ctx.fill();
+
+    for (const p of particles) {
+      const px = p.x * scale;
+      const py = p.y * scale;
+
+      const displayR = 1.8 + Math.min(5, 2.5 * Math.log10(p.mass / totalSolidMass * 96 + 1));
+
+      const massFrac = Math.min(1, p.mass / (totalSolidMass * 0.3));
+      const rC = Math.floor(100 + 155 * massFrac);
+      const gC = Math.floor(160 - 60 * massFrac);
+      const bC = Math.floor(220 - 180 * massFrac);
+      ctx.fillStyle = `rgb(${rC},${gC},${bC})`;
+      ctx.beginPath();
+      ctx.arc(px, py, displayR, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function animate(ts) {
+    if (lastTimestamp === null) lastTimestamp = ts;
+    const elapsedMs = ts - lastTimestamp;
+    lastTimestamp = ts;
+
+    if (!paused) {
+
+      accumulator += (elapsedMs / 1000) * speed;
+
+      let steps = 0;
+      const maxSteps = MAX_SUBSTEPS;
+      while (accumulator >= DT && steps < maxSteps) {
+        stepOnce();
+        accumulator -= DT;
+        steps++;
+      }
+      updateStats();
+    }
+    render();
+    animId = requestAnimationFrame(animate);
+  }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = wrap.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + "px";
+    canvas.style.height = rect.height + "px";
+    render();
+  }
+
+  btnPause.addEventListener("click", () => {
+    paused = !paused;
+    btnPause.textContent = paused ? "Продолжить" : "Пауза";
+    if (!paused) lastTimestamp = null;
+  });
+  btnStep.addEventListener("click", () => {
+    if (!paused) return;
+    stepOnce();
+    updateStats();
+    render();
+  });
+  btnReset.addEventListener("click", () => {
+    const count = Math.max(24, Math.min(192, parseInt(elCount.value) || 96));
+    const enl = Math.max(100, Math.min(800, parseInt(elEnlarge.value) || 400));
+    elCount.value = count;
+    elEnlarge.value = enl;
+    elEnlargeVal.textContent = enl + "×";
+    initParticles(count, enl, SEED);
+    lastTimestamp = null;
+    accumulator = 0;
+    render();
+  });
+
+  elCount.addEventListener("change", () => {
+    const v = Math.max(24, Math.min(192, parseInt(elCount.value) || 96));
+    elCount.value = v;
+
+  });
+
+  elEnlarge.addEventListener("input", () => {
+    enlargeFactor = parseInt(elEnlarge.value);
+    elEnlargeVal.textContent = enlargeFactor + "×";
+
+    for (const p of particles) {
+      p.rEff = radiusAU(p.mass, enlargeFactor);
+    }
+  });
+
+  elSpeed.addEventListener("input", () => {
+    speed = parseFloat(elSpeed.value);
+    elSpeedVal.textContent = speed.toFixed(1) + "×";
+  });
+
+  window.addEventListener("resize", resize);
+
+  function boot() {
+    resize();
+    const count = parseInt(elCount.value);
+    const enl = parseInt(elEnlarge.value);
+    enlargeFactor = enl;
+    elEnlargeVal.textContent = enl + "×";
+    initParticles(count, enl, SEED);
+    paused = false;
+    btnPause.textContent = "Пауза";
+    lastTimestamp = null;
+    animate(performance.now());
+  }
+
+  if (document.readyState === "complete") {
+    boot();
+  } else {
+    window.addEventListener("load", boot);
+  }
+
+})();
+</script>
+</body>
+</html>

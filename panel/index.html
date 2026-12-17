@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Просмотр архивов запусков</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #171c22;
+    --panel-alt: #1e252d;
+    --border: #2a333d;
+    --text: #e6edf3;
+    --muted: #8b98a5;
+    --accent: #4da3ff;
+    --accent-dim: #1f4a73;
+    --err: #ff6b6b;
+    --ok: #4ed67a;
+    --warn: #f2c14e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 8px;
+  }
+  .sidebar {
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: fit-content;
+    min-height: calc(100vh - 16px);
+  }
+  h1 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+    box-shadow: 0 0 8px var(--accent-dim);
+  }
+  .section {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--panel-alt);
+  }
+  .section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .row > * { min-width: 0; }
+  label.ctl-label {
+    font-size: 11px;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 4px;
+  }
+  select, button, input[type="range"] {
+    font: inherit;
+    color: var(--text);
+  }
+  select {
+    width: 100%;
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    outline: none;
+  }
+  select:focus-visible, button:focus-visible, input[type="range"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  button {
+    background: #202a34;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) {
+    background: #2a3744;
+    border-color: #3a4856;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.primary {
+    background: var(--accent-dim);
+    border-color: #2f6faa;
+  }
+  button.primary:hover:not(:disabled) {
+    background: #2a5a8a;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 10px;
+    font-size: 12px;
+  }
+  .meta-grid dt {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .meta-grid dd {
+    margin: 0;
+    font-family: var(--mono);
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    font-family: var(--mono);
+  }
+  .badge.ok { color: var(--ok); border-color: rgba(78,214,122,0.4); background: rgba(78,214,122,0.08); }
+  .badge.warn { color: var(--warn); border-color: rgba(242,193,78,0.4); background: rgba(242,193,78,0.08); }
+  .badge.err { color: var(--err); border-color: rgba(255,107,107,0.4); background: rgba(255,107,107,0.08); }
+  .slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .frame-ctrl {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .frame-label {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .frame-label b { color: var(--text); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11px;
+    table-layout: fixed;
+  }
+  thead th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 3px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  tbody td {
+    padding: 4px 3px;
+    border-bottom: 1px solid rgba(42,51,61,0.5);
+    vertical-align: top;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { text-align: right; }
+  .table-scroll {
+    max-height: 240px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .table-scroll::-webkit-scrollbar-thumb { background: #2f3b47; border-radius: 4px; }
+  .status {
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0d1117;
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .status.show { display: flex; }
+  .status.loading { color: var(--accent); border-color: var(--accent-dim); }
+  .status.error { color: var(--err); border-color: rgba(255,107,107,0.4); background: rgba(255,107,107,0.05); }
+  .status .spinner {
+    width: 12px; height: 12px;
+    border: 2px solid rgba(77,163,255,0.25);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status.error .spinner { display: none; }
+  .empty {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    padding: 14px 6px;
+    font-style: italic;
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  @media (max-width: 380px) {
+    .frame-ctrl { grid-template-columns: 1fr 1fr; }
+    .frame-label { grid-column: span 2; order: -1; }
+  }
+  [hidden] { display: none !important; }
+
+#scene-section.section {
+  margin: 1.25rem 0 1.75rem;
+  padding: 0.85rem 0.95rem 1rem;
+  border: 1px solid var(--border, #2a313c);
+  border-radius: 10px;
+  background: var(--panel-bg, #12161c);
+  color: var(--text, #d6dde6);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+#scene-section.section[hidden] {
+  display: none;
+}
+
+#scene-section .scene-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--heading, #e8eef5);
+}
+
+#scene-section .scene-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.55rem 0.8rem;
+  margin-bottom: 0.75rem;
+}
+
+#scene-section .scene-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+#scene-section .scene-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #8894a3);
+}
+
+#scene-section .scene-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--control-bg, #1a212b);
+  color: var(--text, #d6dde6);
+  border: 1px solid var(--border, #2a313c);
+  border-radius: 6px;
+  padding: 0.32rem 1.6rem 0.32rem 0.55rem;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  min-width: 6.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted, #8894a3) 50%),
+                    linear-gradient(135deg, var(--muted, #8894a3) 50%, transparent 50%);
+  background-position: calc(100% - 0.85rem) 55%, calc(100% - 0.55rem) 55%;
+  background-size: 0.3rem 0.3rem, 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+#scene-section .scene-select:focus-visible,
+#scene-section .scene-btn:focus-visible,
+#scene-section .scene-range:focus-visible {
+  outline: 2px solid var(--focus, #4a9eff);
+  outline-offset: 1px;
+}
+
+#scene-section .scene-range {
+  width: 8.5rem;
+  accent-color: var(--accent, #4a9eff);
+  cursor: pointer;
+}
+
+#scene-section .scene-btn {
+  background: var(--control-bg, #1a212b);
+  color: var(--text, #d6dde6);
+  border: 1px solid var(--border, #2a313c);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  align-self: end;
+}
+
+#scene-section .scene-btn:hover {
+  background: var(--control-bg-hover, #212a36);
+  border-color: var(--border-strong, #3a4452);
+}
+
+#scene-section .scene-btn-primary {
+  border-color: var(--accent, #4a9eff);
+  color: var(--accent-text, #cfe3ff);
+}
+
+#scene-section .scene-btn-primary:hover {
+  border-color: var(--accent-hover, #6ab0ff);
+}
+
+#scene-section .scene-view-wrap {
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--border, #2a313c);
+  border-radius: 8px;
+  background: var(--canvas-bg, #0b0f14);
+  overflow: hidden;
+}
+
+#scene-section .scene-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 28vw, 390px);
+  max-width: 100%;
+  background: var(--canvas-bg, #0b0f14);
+}
+
+#scene-section .scene-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.9rem;
+  margin-top: 0.6rem;
+}
+
+#scene-section .scene-message {
+  font-size: 0.78rem;
+  color: var(--muted, #8894a3);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#scene-section .scene-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  font-size: 0.74rem;
+  color: var(--muted, #8894a3);
+  flex: 0 1 auto;
+}
+
+#scene-section .scene-legend:empty {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  #scene-section .scene-controls {
+    gap: 0.5rem;
+  }
+
+  #scene-section .scene-range {
+    width: 100%;
+    min-width: 6rem;
+  }
+
+  #scene-section .scene-field {
+    flex: 1 1 6.5rem;
+  }
+
+  #scene-section .scene-btn {
+    flex: 1 1 auto;
+  }
+
+  #scene-section .scene-canvas {
+    height: clamp(180px, 52vw, 320px);
+  }
+}
+#surface-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#surface-overlay[hidden] {
+  display: none;
+}
+
+</style>
+</head>
+<body>
+<main class="sidebar" aria-label="Панель просмотра архивов запусков">
+  <h1><span class="dot" aria-hidden="true"></span>Архивы запусков</h1>
+
+  <div class="section">
+    <div class="section-title">Выбор запуска</div>
+    <label class="ctl-label" for="run-select">Запуск</label>
+    <div class="row">
+      <select id="run-select" aria-label="Выбор запуска">
+        <option value="">— загрузка —</option>
+      </select>
+      <button id="refresh-btn" type="button" class="primary" title="Обновить список запусков" aria-label="Обновить список запусков">⟳</button>
+    </div>
+    <div id="run-list-hint" class="hint" style="margin-top:6px;"></div>
+  </div>
+
+  <div id="status" class="status" role="alert" aria-live="polite"></div>
+
+  <div id="manifest-section" class="section" hidden>
+    <div class="section-title">Состояние запуска</div>
+    <dl class="meta-grid">
+      <dt>ID</dt><dd id="meta-id">—</dd>
+      <dt>Устройство</dt><dd id="meta-device">—</dd>
+      <dt>Точность</dt><dd id="meta-precision">—</dd>
+      <dt>Интервал</dt><dd id="meta-interval">—</dd>
+      <dt>Кадры</dt><dd id="meta-frames">—</dd>
+      <dt>Статус</dt><dd id="meta-complete">—</dd>
+    </dl>
+  </div>
+
+  <div id="frames-section" class="section" hidden>
+    <div class="section-title">Кадр</div>
+    <div class="slider-wrap">
+      <input id="frame-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Выбор кадра" disabled>
+      <div class="frame-ctrl">
+        <button id="play-frames" type="button">Воспроизвести</button>
+        <button id="prev-btn" type="button" aria-label="Предыдущий кадр" disabled>‹</button>
+        <div id="frame-label" class="frame-label">— / —</div>
+        <button id="next-btn" type="button" aria-label="Следующий кадр" disabled>›</button>
+      </div>
+    </div>
+  </div>
+
+<section id="scene-section" class="section" hidden aria-label="Трёхмерная визуализация архива">
+  <h2 class="scene-title">Пространственная реконструкция</h2>
+
+  <div class="scene-controls" role="group" aria-label="Управление визуализацией">
+    <button
+      id="scene-enable"
+      type="button"
+      class="scene-btn scene-btn-primary"
+      aria-label="Включить трёхмерную визуализацию"
+    >Включить 3D</button>
+
+    <button
+      id="scene-reset"
+      type="button"
+      class="scene-btn"
+      aria-label="Сбросить параметры визуализации"
+    >Сброс</button>
+
+    <label class="scene-field" for="scene-color">
+      <span class="scene-label">Канал</span>
+      <select id="scene-color" class="scene-select" aria-label="Выбор канала визуализации">
+        <option value="body">Тело</option>
+        <option value="material">Материал</option>
+        <option value="layer">Слой</option>
+        <option value="density">Плотность</option>
+        <option value="speed">Скорость</option>
+      </select>
+    </label>
+
+    <label class="scene-field" for="scene-slice">
+      <span class="scene-label">Сечение</span>
+      <select id="scene-slice" class="scene-select" aria-label="Плоскость сечения">
+        <option value="off">Выкл.</option>
+        <option value="xy">XY</option>
+        <option value="xz">XZ</option>
+        <option value="yz">YZ</option>
+      </select>
+    </label>
+
+    <label class="scene-field" for="scene-thickness">
+      <span class="scene-label">Толщина</span>
+      <input
+        id="scene-thickness"
+        type="range"
+        class="scene-range"
+        min="0.01"
+        max="2"
+        step="0.01"
+        value="0.15"
+        aria-label="Толщина сечения"
+      />
+    </label>
+  </div>
+
+    <label><input id="scene-surface" type="checkbox"> Поверхности</label>
+  <div class="scene-view-wrap">
+    <canvas
+      id="scene-view"
+      class="scene-canvas"
+      role="img"
+      aria-label="Трёхмерная сцена архива"
+    ></canvas>
+    <canvas id="surface-overlay" hidden></canvas>
+  </div>
+
+  <div class="scene-status" role="status" aria-live="polite">
+    <div id="scene-message" class="scene-message">Визуализация не запущена</div>
+    <div id="scene-legend" class="scene-legend" aria-label="Легенда визуализации"></div>
+  </div>
+</section>
+
+  <div id="table-section" class="section" hidden>
+    <div class="section-title">Первые 100 частиц</div>
+    <div class="table-scroll" tabindex="0" aria-label="Таблица наблюдений">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:14%">id</th>
+            <th style="width:22%; text-align:right">x, м</th>
+            <th style="width:22%; text-align:right">y, м</th>
+            <th style="width:22%; text-align:right">z, м</th>
+            <th style="width:20%">active</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <div id="table-empty" class="empty" hidden>Нет данных</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const el = {
+    runSelect: document.getElementById('run-select'),
+    refreshBtn: document.getElementById('refresh-btn'),
+    runListHint: document.getElementById('run-list-hint'),
+    status: document.getElementById('status'),
+    manifestSection: document.getElementById('manifest-section'),
+    metaId: document.getElementById('meta-id'),
+    metaDevice: document.getElementById('meta-device'),
+    metaPrecision: document.getElementById('meta-precision'),
+    metaInterval: document.getElementById('meta-interval'),
+    metaFrames: document.getElementById('meta-frames'),
+    metaComplete: document.getElementById('meta-complete'),
+    framesSection: document.getElementById('frames-section'),
+    slider: document.getElementById('frame-slider'),
+    prevBtn: document.getElementById('prev-btn'),
+    nextBtn: document.getElementById('next-btn'),
+    frameLabel: document.getElementById('frame-label'),
+    tableSection: document.getElementById('table-section'),
+    tableBody: document.getElementById('table-body'),
+    tableEmpty: document.getElementById('table-empty'),
+  };
+
+function makeSurfaceOverlay(canvas, redraw) {
+  const ctx = canvas.getContext('2d');
+  let earthImg = null, earthReady = false, earthFailed = false;
+  const SIZE = 256, SPRITES = {};
+
+  function fallbackEarth() {
+    const c = document.createElement('canvas'); c.width = c.height = SIZE;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#1a4a8a'; cx.fillRect(0, 0, SIZE, SIZE);
+
+    cx.fillStyle = '#2e7d32';
+    [[60,80],[70,120],[100,100],[130,70],[150,110],[120,150],[80,160],[160,140],[180,100]].forEach(([x,y])=>{
+      cx.beginPath(); cx.arc(x,y,14+(x+y)%6,0,Math.PI*2); cx.fill();
+    });
+    return c;
+  }
+
+  function buildSphere(tex) {
+    const c = document.createElement('canvas'); c.width = c.height = SIZE;
+    const cc = c.getContext('2d');
+    const img = cc.createImageData(SIZE, SIZE);
+    const d = img.data;
+    const texData = tex ? (() => {
+      const tc = document.createElement('canvas'); tc.width = tex.width; tc.height = tex.height;
+      const tctx = tc.getContext('2d'); tctx.drawImage(tex, 0, 0);
+      return tctx.getImageData(0, 0, tex.width, tex.height).data;
+    })() : null;
+    const tw = tex ? tex.width : 0, th = tex ? tex.height : 0;
+    const R = SIZE / 2;
+    for (let j = 0; j < SIZE; j++) {
+      for (let i = 0; i < SIZE; i++) {
+        const x = (i + 0.5 - R) / R, y = (j + 0.5 - R) / R;
+        const r2 = x * x + y * y;
+        const idx = (j * SIZE + i) * 4;
+        if (r2 > 1) { d[idx+3] = 0; continue; }
+        const z = Math.sqrt(1 - r2);
+
+        const L = [-0.4, -0.5, 0.75];
+        const len = Math.hypot(...L);
+        const nl = Math.max(0, x * L[0]/len + y * L[1]/len + z * L[2]/len);
+        d[idx+3] = 255;
+        if (texData) {
+          const lon = Math.atan2(x, z), lat = Math.asin(-y);
+          let u = (lon / (2*Math.PI) + 0.5) * tw;
+          let v = (0.5 - lat / Math.PI) * th;
+          u = ((u % tw) + tw) % tw; v = Math.max(0, Math.min(th-1, v));
+          const ti = ((v|0) * tw + (u|0)) * 4;
+          const amb = 0.35, dif = 0.9 * nl;
+          d[idx]   = Math.min(255, texData[ti]   * (amb + dif));
+          d[idx+1] = Math.min(255, texData[ti+1] * (amb + dif));
+          d[idx+2] = Math.min(255, texData[ti+2] * (amb + dif));
+        } else {
+          const s = 0.35 + 0.75 * nl;
+          d[idx]   = Math.min(255, 90  * s);
+          d[idx+1] = Math.min(255, 110 * s);
+          d[idx+2] = Math.min(255, 130 * s);
+        }
+      }
+    }
+    cc.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function buildRock() {
+    const c = document.createElement('canvas'); c.width = c.height = SIZE;
+    const cc = c.getContext('2d');
+    const img = cc.createImageData(SIZE, SIZE);
+    const d = img.data;
+    const R = SIZE / 2;
+    for (let j = 0; j < SIZE; j++) {
+      for (let i = 0; i < SIZE; i++) {
+        const x = (i + 0.5 - R) / R, y = (j + 0.5 - R) / R;
+        const r2 = x * x + y * y;
+        const idx = (j * SIZE + i) * 4;
+        if (r2 > 1) { d[idx+3] = 0; continue; }
+        const z = Math.sqrt(1 - r2);
+        const nl = Math.max(0, -0.3*x - 0.4*y + 0.85*z);
+        const noise = 0.75 + 0.25 * Math.sin(x*17+y*23+z*11) * Math.cos(y*31-z*13);
+        const s = (0.2 + 0.9 * nl) * noise;
+        d[idx]   = Math.min(255, 150 * s);
+        d[idx+1] = Math.min(255, 120 * s);
+        d[idx+2] = Math.min(255, 100 * s);
+        d[idx+3] = 255;
+      }
+    }
+    cc.putImageData(img, 0, 0);
+    return c;
+  }
+
+  SPRITES.rock = buildRock();
+  SPRITES.fallback = fallbackEarth();
+
+  if (typeof Image !== 'undefined') {
+    const im = new Image();
+    im.onload = () => {
+      earthImg = im; earthReady = true;
+      SPRITES.earth = buildSphere(im);
+      if (typeof redraw === 'function') redraw();
+    };
+    im.onerror = () => { earthFailed = true; SPRITES.earth = SPRITES.fallback; };
+    im.src = '/assets/earth-blue-marble.png';
+  } else {
+    earthFailed = true; SPRITES.earth = SPRITES.fallback;
+  }
+
+  function sphereRadius(pts) {
+    if (!pts.length) return 0;
+    let cx = 0, cy = 0, cz = 0, mass = 0;
+    for (const p of pts) { cx += p.mass*p.x; cy += p.mass*p.y; cz += p.mass*p.z; mass += p.mass; }
+    cx /= mass; cy /= mass; cz /= mass;
+    let r = 0;
+    for (const p of pts) {
+      const dx = p.x - cx, dy = p.y - cy, dz = p.z - cz;
+      r = Math.max(r, Math.sqrt(dx*dx + dy*dy + dz*dz));
+    }
+    return { cx, cy, cz, r };
+  }
+
+  function project(p, cam) {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const x1 =  cy * p.x + sy * p.z;
+    const z1 = -sy * p.x + cy * p.z;
+    const y1 =  cp * p.y - sp * z1;
+    const z2 =  sp * p.y + cp * z1;
+    const scale = cam.zoom / cam.camScale * Math.min(cam.width, cam.height) / 2;
+    return { sx: cam.width/2 + x1 * scale, sy: cam.height/2 - y1 * scale,
+             depth: z2, scale };
+  }
+
+  function render(rows, cam) {
+    if (!Array.isArray(rows)) return false;
+    const t = cam.contactTime != null ? cam.contactTime : Infinity;
+    const byBody = {};
+    for (const r of rows) {
+      if (!r || r.body == null || !(r.mass > 0)) continue;
+      const active = r.active === true || r.active === 'true';
+      if (!active) continue;
+      if (r.time != null && r.time >= t) continue;
+      (byBody[r.body] ||= []).push(r);
+    }
+    const earthPts = byBody[0], rockPts = byBody[1];
+    if (!earthPts || !earthPts.length || !rockPts || !rockPts.length) return false;
+
+    const E = sphereRadius(earthPts);
+    const Rk = sphereRadius(rockPts);
+    const dist = Math.hypot(E.cx - Rk.cx, E.cy - Rk.cy, E.cz - Rk.cz);
+    if (dist < E.r + Rk.r) return false;
+
+    canvas.width = cam.width; canvas.height = cam.height;
+    ctx.clearRect(0, 0, cam.width, cam.height);
+
+    const drawables = [
+      { c: { x: E.cx, y: E.cy, z: E.cz }, r: E.r, spr: SPRITES.earth },
+      { c: { x: Rk.cx, y: Rk.cy, z: Rk.cz }, r: Rk.r, spr: SPRITES.rock },
+    ];
+    const proj = drawables.map(o => ({ o, p: project(o.c, cam) }));
+    proj.sort((a, b) => b.p.depth - a.p.depth);
+
+    for (const { o, p } of proj) {
+      const pxR = o.r * p.scale;
+      if (pxR < 0.5) continue;
+      const x = p.sx - pxR, y = p.sy - pxR, w = pxR * 2;
+      if (o.spr) ctx.drawImage(o.spr, x, y, w, w);
+      else {
+        ctx.beginPath(); ctx.arc(p.sx, p.sy, pxR, 0, Math.PI*2);
+        ctx.fillStyle = o.r === E.r ? '#1a4a8a' : '#8a6a50'; ctx.fill();
+      }
+    }
+
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Поверхности: NASA/GSFC, иллюстративные', 10, cam.height - 8);
+
+    return true;
+  }
+
+  return { render };
+}
+
+function makeArchiveScene() {
+  let gl = null, canvas = document.getElementById("scene-view"), prog = null, vao = null, vbo = null;
+  let loc = {}, rows = [], enabled = false, slice = "off", colorKey = "body";
+  let thickness = +document.getElementById("scene-thickness").value, camScale = 0, yaw = 0.6, pitch = 0.4, zoom = 1;
+  let dragging = false, lastX = 0, lastY = 0, dirty = true, gpuRows = [];
+  let ro = null, failMsg = "";
+
+  const $ = id => document.getElementById(id);
+  const msg = t => { const e = $("scene-message"); if (e) e.textContent = t; };
+  const legend = t => { const e = $("scene-legend"); if (e) e.textContent = t; };
+
+  const VS = `#version 300 es
+in vec3 pos;
+in vec3 col;
+uniform float yaw, pitch, aspect, zoom;
+out vec3 vcol;
+void main() {
+  float cy = cos(yaw), sy = sin(yaw);
+  float cp = cos(pitch), sp = sin(pitch);
+  vec3 p = vec3(cy * pos.x + sy * pos.z, pos.y, -sy * pos.x + cy * pos.z);
+  p = vec3(p.x, cp * p.y - sp * p.z, sp * p.y + cp * p.z);
+  float sx = aspect >= 1.0 ? 1.0 / aspect : 1.0;
+  float sy2 = aspect >= 1.0 ? 1.0 : aspect;
+  vec2 ndc = vec2(p.x * sx, p.y * sy2) * zoom;
+  float ndcz = p.z;
+  gl_Position = vec4(ndc, ndcz, 1.0);
+  gl_PointSize = 3.0;
+  vcol = col;
+}`;
+  const FS = `#version 300 es
+  precision mediump float;
+  in vec3 vcol; out vec4 o;
+  void main(){
+    vec2 d = gl_PointCoord - 0.5;
+    if (dot(d,d) > 0.25) discard;
+    o = vec4(vcol, 1.0);
+  }`;
+
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+
+  function parseBool(v) { return v === true || v === "true" || v === 1 || v === "1"; }
+function computeColors(active) {
+  const out = new Float32Array(active.length * 3);
+  const gray = [0.55, 0.55, 0.55];
+  const isOff = typeof slice === 'undefined' || slice === null || slice === 'off' || slice === 0 || slice === '';
+  const suffix = isOff ? '' : ` (срез: ${(camScale * thickness).toFixed(2)} м)`;
+  const catPalettes = {
+    material: [[0.85,0.30,0.25],[0.25,0.70,0.45],[0.30,0.50,0.90],[0.90,0.75,0.20],[0.60,0.35,0.75],[0.20,0.75,0.75],[0.95,0.50,0.70],[0.45,0.45,0.45]],
+    layer:    [[0.20,0.40,0.80],[0.80,0.40,0.20],[0.30,0.75,0.35],[0.75,0.25,0.65],[0.90,0.80,0.25],[0.25,0.70,0.85],[0.65,0.65,0.25],[0.55,0.30,0.55]]
+  };
+  let dMin=Infinity,dMax=-Infinity,sMin=Infinity,sMax=-Infinity;
+  for (let i=0;i<active.length;i++){
+    const e=active[i], v=rows[e.idx][colorKey];
+    if (Number.isFinite(v)){ if(colorKey==='density'){if(v<dMin)dMin=v;if(v>dMax)dMax=v;} else if(colorKey==='speed'){if(v<sMin)sMin=v;if(v>sMax)sMax=v;} }
+  }
+  const hasD = dMax>=dMin, hasS = sMax>=sMin;
+  for (let i=0;i<active.length;i++){
+    const e=active[i], v=rows[e.idx][colorKey];
+    let c = gray;
+    if (colorKey==='body' && Number.isFinite(v)) c = v===0?[0.25,0.55,1]:v===1?[1,0.55,0.15]:gray;
+    else if ((colorKey==='material'||colorKey==='layer') && Number.isFinite(v)){
+      const pal = catPalettes[colorKey]; c = pal[((v|0)%pal.length+pal.length)%pal.length] || gray;
+    } else if (colorKey==='density' && Number.isFinite(v) && hasD){
+      const t=(dMax-dMin)>0?(v-dMin)/(dMax-dMin):0.5; c=[t,t,t];
+    } else if (colorKey==='speed' && Number.isFinite(v) && hasS){
+      const t=(sMax-sMin)>0?(v-sMin)/(sMax-sMin):0.5; c=[t,t,t];
+    }
+    out[i*3]=c[0]; out[i*3+1]=c[1]; out[i*3+2]=c[2];
+  }
+  if (colorKey === "body") legend(`Земля — синяя, Тейя — оранжевая${suffix}`);
+  else if (colorKey === "density") legend(hasD ? `Плотность: ${dMin}–${dMax} кг/м³${suffix}` : `Плотность недоступна${suffix}`);
+  else if (colorKey === "speed") legend(hasS ? `Скорость: ${sMin}–${sMax} м/с${suffix}` : `Скорость недоступна${suffix}`);
+  else legend(`${colorKey === 'material' ? 'Материал' : 'Слой'}${suffix}`);
+  return out;
+}
+function filterRows() {
+  const out = [];
+  if (!Array.isArray(rows)) return out;
+  const thin = camScale * thickness / 2;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || !parseBool(r.active)) continue;
+    const x = r.x, y = r.y, z = r.z;
+    if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number') continue;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+    if (slice === 'xy' && Math.abs(z) > thin) continue;
+    if (slice === 'xz' && Math.abs(y) > thin) continue;
+    if (slice === 'yz' && Math.abs(x) > thin) continue;
+    out.push({ idx: i, x: x, y: y, z: z });
+  }
+  return out;
+}
+  function buildBuffer() {
+    const active = filterRows();
+    const colors = computeColors(active);
+    const data = new Float32Array(active.length * 6);
+    for (let i = 0; i < active.length; i++) {
+      data[i*6] = active[i].x; data[i*6+1] = active[i].y; data[i*6+2] = active[i].z;
+      data[i*6+3] = colors[i*3]; data[i*6+4] = colors[i*3+1]; data[i*6+5] = colors[i*3+2];
+    }
+    const s = 1 / (camScale || 1);
+    for (let i = 0; i < active.length; i++) { data[i*6] *= s; data[i*6+1] *= s; data[i*6+2] *= s; }
+    return data;
+  }
+
+const surfaceLayer = document.getElementById("surface-overlay");
+const surfaceToggle = document.getElementById("scene-surface");
+let surfaceOverlay, contactTime = null;
+surfaceToggle.addEventListener("change", () => draw());
+function drawSurface() {
+  if (!surfaceLayer) return false;
+  const checked = surfaceToggle.checked;
+  if (checked && !surfaceOverlay) surfaceOverlay = makeSurfaceOverlay(surfaceLayer, draw);
+  const visible =
+    checked &&
+    slice === "off" &&
+    camScale > 0 &&
+    surfaceOverlay.render(rows, {yaw, pitch, zoom, camScale, width: canvas.width, height: canvas.height, contactTime});
+  surfaceLayer.hidden = !visible;
+  return visible;
+}
+
+function draw(){if(drawSurface() || !enabled)return;if(dirty){const b=buildBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,b,gl.DYNAMIC_DRAW);gpuRows=b;dirty=false;}
+gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+gl.useProgram(prog);gl.bindVertexArray(vao);
+gl.uniform1f(loc.yaw,yaw);gl.uniform1f(loc.pitch,pitch);gl.uniform1f(loc.aspect,canvas.width/Math.max(1,canvas.height));gl.uniform1f(loc.zoom,zoom);
+if(gpuRows&&gpuRows.length>=6)gl.drawArrays(gl.POINTS,0,gpuRows.length/6);}
+function resizeCanvas(){const dpr=Math.min(window.devicePixelRatio||1,2);const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));
+if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;draw();}}
+
+  function init() {
+    if (enabled) return;
+    canvas = $("scene-view");
+    if (!canvas) throw new Error("canvas not found");
+    gl = canvas.getContext("webgl2");
+    if (!gl) throw new Error("WebGL2 недоступен");
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    for (const n of ["pos","col"]) loc[n] = gl.getAttribLocation(prog, n);
+    for (const n of ["yaw","pitch","aspect","zoom"]) loc[n] = gl.getUniformLocation(prog, n);
+    vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.enableVertexAttribArray(loc.pos); gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(loc.col); gl.vertexAttribPointer(loc.col, 3, gl.FLOAT, false, 24, 12);
+    gl.bindVertexArray(null);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    ro = new ResizeObserver(() => resizeCanvas());
+    ro.observe(canvas);
+    resizeCanvas();
+    enabled = true;
+    dirty = true;
+    draw();
+  }
+
+  function reset() {
+    yaw = 0.6; pitch = 0.4; zoom = 1;
+    rows = [];
+    camScale = 0;
+    if (gl && vbo) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(0), gl.DYNAMIC_DRAW);
+    }
+    gpuRows = [];
+    dirty = true;
+    if (enabled) { camScale = 0; dirty = true; draw(); }
+  }
+
+function setRows(next, nextContactTime) {
+  contactTime = nextContactTime;
+  if (!Array.isArray(next)) return;
+  let maxAbs = 0;
+  for (let i = 0; i < next.length; i++) {
+    const r = next[i];
+    if (!r || !parseBool(r.active)) continue;
+    const x = r.x, y = r.y, z = r.z;
+    if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number') continue;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+    const a = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+    if (a > maxAbs) maxAbs = a;
+  }
+  if (camScale === 0 && maxAbs > 0) camScale = 1.5 * maxAbs;
+  rows = next;
+  dirty = true;
+  if (enabled) draw();
+}
+
+  const btn = $("scene-enable");
+  if (btn) btn.addEventListener("click", () => {
+    try { init(); msg("Сцена включена"); }
+    catch (e) { failMsg = "Ошибка инициализации: " + e.message; msg(failMsg); enabled = false; }
+  });
+
+  const sliceSel = $("scene-slice");
+  if (sliceSel) sliceSel.addEventListener("change", () => { slice = sliceSel.value || "off"; dirty = true; if (enabled) draw(); });
+  const colSel = $("scene-color");
+  if (colSel) colSel.addEventListener("change", () => { colorKey = colSel.value || "body"; dirty = true; if (enabled) draw(); });
+  const thick = $("scene-thickness");
+  if (thick) thick.addEventListener("input", () => { thickness = Math.max(0.01, Math.min(2, +thick.value || 0.1)); dirty = true; if (enabled) draw(); });
+
+  if (canvas) {
+    canvas.addEventListener("mousedown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    window.addEventListener("mousemove", e => {
+      if (!dragging || !enabled) return;
+      yaw += (e.clientX - lastX) * 0.01;
+      pitch += (e.clientY - lastY) * 0.01;
+      lastX = e.clientX; lastY = e.clientY;
+      draw();
+    });
+    canvas.addEventListener("wheel", e => {
+      if (!enabled) return;
+      e.preventDefault();
+      zoom = Math.max(0.2, Math.min(8, zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+      draw();
+    }, { passive: false });
+  }
+
+  const resetBtn = $("scene-reset");
+  if (resetBtn) resetBtn.addEventListener("click", () => { yaw = 0.6; pitch = 0.4; zoom = 1; draw(); });
+
+  return { setRows, reset };
+}
+
+const scene = makeArchiveScene();
+const sceneSection = document.getElementById('scene-section');
+
+  let runsGen = 0;
+  let runsAbort = null;
+  let manifestGen = 0;
+  let manifestAbort = null;
+  let frameGen = 0;
+  let frameAbort = null;
+
+  let currentRuns = [];
+  let currentRunId = null;
+  let currentManifest = null;
+  let currentFrameIndex = 0;
+  let frameCount = 0;
+  let playGen = 0;
+  const playBtn = document.getElementById('play-frames');
+  async function playLoop(myGen) {
+    const runId = currentRunId;
+    while (myGen === playGen && currentRunId === runId) {
+      const next = currentFrameIndex + 1;
+      const target = next >= frameCount ? 0 : next;
+      let ok = false;
+      try { await loadFrame(runId, target); ok = currentFrameIndex === target; } catch (e) {}
+      if (myGen !== playGen || currentRunId !== runId || !ok) { if (myGen === playGen) stopPlayback(); return; }
+      await new Promise(r => setTimeout(r, 200));
+    }
+  }
+  function stopPlayback() { playGen++; playBtn.textContent = 'Воспроизвести'; }
+  playBtn.addEventListener('click', () => {
+    if (!currentRunId || frameCount < 2) return;
+    if (playBtn.textContent === 'Воспроизвести') {
+      const myGen = ++playGen; playBtn.textContent = 'Пауза';
+      playLoop(myGen);
+    } else stopPlayback();
+  });
+
+  function clearStatus() {
+    el.status.classList.remove('show', 'loading', 'error');
+    el.status.textContent = '';
+  }
+  function setLoading(msg) {
+    el.status.classList.add('show', 'loading');
+    el.status.classList.remove('error');
+    el.status.innerHTML = '';
+    const sp = document.createElement('span');
+    sp.className = 'spinner';
+    const tx = document.createElement('span');
+    tx.textContent = msg;
+    el.status.appendChild(sp);
+    el.status.appendChild(tx);
+  }
+  function setError(msg) {
+    el.status.classList.add('show', 'error');
+    el.status.classList.remove('loading');
+    el.status.textContent = msg;
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function makeBadge(kind, text) {
+    const s = document.createElement('span');
+    s.className = 'badge ' + kind;
+    s.textContent = text;
+    return s;
+  }
+
+  function formatInterval(firstTime, lastTime) {
+    if (firstTime == null || lastTime == null) return '—';
+
+    const a = Number(firstTime);
+    const b = Number(lastTime);
+    if (!isNaN(a) && !isNaN(b)) {
+      const dur = Math.abs(b - a);
+      const startStr = formatNum(a);
+      const endStr = formatNum(b);
+      return `${startStr} → ${endStr}  (${formatDuration(dur)})`;
+    }
+    return `${String(firstTime)} → ${String(lastTime)}`;
+  }
+  function formatDuration(d) {
+    if (d < 1e-3) return (d * 1e6).toFixed(1) + ' мкс';
+    if (d < 1) return (d * 1e3).toFixed(2) + ' мс';
+    if (d < 60) return d.toFixed(3) + ' с';
+    return d.toFixed(1) + ' с';
+  }
+  function formatNum(n) {
+    if (!isFinite(n)) return String(n);
+    if (Math.abs(n) >= 1e6 || (Math.abs(n) < 1e-3 && n !== 0)) return n.toExponential(3);
+    return parseFloat(n.toPrecision(6)).toString();
+  }
+  function toNum(v) {
+    if (v == null) return NaN;
+    if (typeof v === 'number') return v;
+    const n = Number(v);
+    return isNaN(n) ? NaN : n;
+  }
+
+  async function fetchJSON(url, signal) {
+    const res = await fetch(url, { signal, headers: { 'Accept': 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} — ${url}`);
+    return res.json();
+  }
+  async function fetchText(url, signal) {
+    const res = await fetch(url, { signal, headers: { 'Accept': 'text/csv, text/plain' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} — ${url}`);
+    return res.text();
+  }
+
+  async function loadRuns() {
+    const myGen = ++runsGen;
+    if (runsAbort) runsAbort.abort();
+    runsAbort = new AbortController();
+    const signal = runsAbort.signal;
+
+    setLoading('Загрузка списка запусков…');
+    el.refreshBtn.disabled = true;
+    el.runSelect.disabled = true;
+
+    try {
+      const runs = await fetchJSON('/api/runs', signal);
+      if (myGen !== runsGen) return;
+      if (!Array.isArray(runs)) throw new Error('Некорректный ответ /api/runs: ожидается массив');
+
+      currentRuns = runs;
+      const previous = currentRunId;
+
+      clearNode(el.runSelect);
+      if (runs.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '— нет доступных запусков —';
+        el.runSelect.appendChild(opt);
+        el.runSelect.disabled = true;
+        el.runListHint.textContent = 'Архивы не найдены';
+        clearStatus();
+        resetRunView();
+        return;
+      }
+
+      el.runSelect.disabled = false;
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '— выберите запуск —';
+      el.runSelect.appendChild(placeholder);
+      for (const r of runs) {
+        const opt = document.createElement('option');
+        opt.value = String(r);
+        opt.textContent = String(r);
+        el.runSelect.appendChild(opt);
+      }
+
+      el.runListHint.textContent = `Доступно запусков: ${runs.length}`;
+
+      const requested = new URLSearchParams(location.search).get('run');
+      if (!previous) {
+        if (requested && runs.includes(requested)) {
+          el.runSelect.value = requested;
+          await loadManifest(requested);
+          if (currentRunId === requested && frameCount > 0 && new URLSearchParams(location.search).get('view') === '3d') {
+            document.getElementById('scene-enable').click();
+          }
+          return;
+        }
+      }
+
+      if (previous && runs.includes(previous)) {
+        el.runSelect.value = previous;
+        clearStatus();
+
+        if (!currentManifest) {
+          await loadManifest(previous);
+        }
+      } else if (runs.length === 1) {
+
+        el.runSelect.value = String(runs[0]);
+        clearStatus();
+        await loadManifest(String(runs[0]));
+      } else {
+        el.runSelect.value = '';
+        resetRunView();
+        clearStatus();
+      }
+    } catch (err) {
+      if (myGen !== runsGen) return;
+      if (err.name === 'AbortError') return;
+      setError('Не удалось загрузить список запусков: ' + err.message);
+      el.runListHint.textContent = '';
+      clearNode(el.runSelect);
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '— ошибка —';
+      el.runSelect.appendChild(opt);
+    } finally {
+      if (myGen === runsGen) {
+        el.refreshBtn.disabled = false;
+      }
+    }
+  }
+
+  function resetRunView() {
+    stopPlayback();
+    currentRunId = null;
+    currentManifest = null;
+    currentFrameIndex = 0;
+    frameCount = 0;
+    el.manifestSection.hidden = true;
+    el.framesSection.hidden = true;
+    scene.reset();
+    sceneSection.hidden = true;
+    el.tableSection.hidden = true;
+    el.tableEmpty.hidden = true;
+    clearNode(el.tableBody);
+    el.slider.disabled = true;
+    el.slider.max = '0';
+    el.slider.value = '0';
+    el.prevBtn.disabled = true;
+    el.nextBtn.disabled = true;
+    el.frameLabel.textContent = '— / —';
+    if (frameAbort) { frameAbort.abort(); frameAbort = null; }
+  }
+
+  async function loadManifest(runId) {
+    stopPlayback();
+
+    if (manifestAbort) manifestAbort.abort();
+    if (frameAbort) { frameAbort.abort(); frameAbort = null; }
+    const myGen = ++manifestGen;
+    manifestAbort = new AbortController();
+    const signal = manifestAbort.signal;
+
+    currentRunId = runId;
+    currentManifest = null;
+    currentFrameIndex = 0;
+    frameCount = 0;
+
+    el.manifestSection.hidden = true;
+    el.framesSection.hidden = true;
+    scene.reset();
+    sceneSection.hidden = true;
+    el.tableSection.hidden = true;
+    el.tableEmpty.hidden = true;
+    clearNode(el.tableBody);
+    el.slider.disabled = true;
+    el.prevBtn.disabled = true;
+    el.nextBtn.disabled = true;
+    el.slider.disabled = true;
+
+    setLoading('Загрузка манифеста запуска…');
+
+    try {
+      const url = '/api/runs/' + encodeURIComponent(runId) + '/manifest';
+      const manifest = await fetchJSON(url, signal);
+      if (myGen !== manifestGen) return;
+      if (!manifest || typeof manifest !== 'object') throw new Error('Некорректный манифест');
+
+      currentManifest = manifest;
+      renderManifest(manifest);
+
+      const frames = Array.isArray(manifest.frames) ? manifest.frames : [];
+      frameCount = frames.length;
+
+      if (frameCount > 0) {
+        el.framesSection.hidden = false;
+        el.slider.disabled = false;
+        el.slider.min = '0';
+        el.slider.max = String(frameCount - 1);
+        el.slider.value = '0';
+        el.prevBtn.disabled = true;
+        el.nextBtn.disabled = frameCount <= 1;
+        updateFrameLabel(0, frameCount);
+        clearStatus();
+        await loadFrame(runId, 0);
+      } else {
+        el.framesSection.hidden = true;
+        el.tableSection.hidden = true;
+        clearStatus();
+        setError('В манифесте нет кадров');
+      }
+    } catch (err) {
+      if (myGen !== manifestGen) return;
+      if (err.name === 'AbortError') return;
+      setError('Не удалось загрузить манифест: ' + err.message);
+    }
+  }
+
+  function renderManifest(m) {
+    el.manifestSection.hidden = false;
+    el.metaId.textContent = m.run_id != null ? String(m.run_id) : '—';
+    el.metaDevice.textContent = m.device != null ? String(m.device) : '—';
+    el.metaPrecision.textContent = m.precision != null ? String(m.precision) : '—';
+    el.metaInterval.textContent = formatInterval(m.first_time, m.last_time);
+
+    const frames = Array.isArray(m.frames) ? m.frames : [];
+    el.metaFrames.textContent = String(frames.length);
+
+    clearNode(el.metaComplete);
+    if (m.complete === true) {
+      el.metaComplete.appendChild(makeBadge('ok', 'завершён'));
+    } else if (m.complete === false) {
+      el.metaComplete.appendChild(makeBadge('warn', 'незавершён'));
+    } else {
+      el.metaComplete.appendChild(makeBadge('err', 'неизвестно'));
+    }
+  }
+
+  function updateFrameLabel(index, total) {
+    el.frameLabel.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = String(index + 1);
+    el.frameLabel.appendChild(b);
+    el.frameLabel.appendChild(document.createTextNode(' / ' + String(total)));
+  }
+
+  async function loadFrame(runId, index) {
+    if (frameAbort) frameAbort.abort();
+    const myGen = ++frameGen;
+    frameAbort = new AbortController();
+    const signal = frameAbort.signal;
+
+    setLoading('Загрузка кадра ' + (index + 1) + '…');
+    el.tableSection.hidden = false;
+    el.tableEmpty.hidden = true;
+    clearNode(el.tableBody);
+
+    try {
+      const url = '/api/runs/' + encodeURIComponent(runId) + '/frames/' + encodeURIComponent(String(index)) + '?attributes=1';
+      const text = await fetchText(url, signal);
+      if (myGen !== frameGen) return;
+
+      const rows = parseCSV(text);
+      scene.setRows(rows, currentManifest?.contact_time);
+      sceneSection.hidden = false;
+      if (rows[0] && Number.isFinite(rows[0].time)) el.frameLabel.title = String(rows[0].time);
+      renderTable(rows);
+      clearStatus();
+      currentFrameIndex = index;
+      updateFrameControls();
+      const t = rows[0]?.time;
+      if (Number.isFinite(t)) el.frameLabel.appendChild(document.createTextNode(" · t = " + String(t) + " с"));
+    } catch (err) {
+      if (myGen !== frameGen) return;
+      if (err.name === 'AbortError') return;
+      setError('Не удалось загрузить кадр: ' + err.message);
+      el.tableEmpty.hidden = false;
+      el.tableEmpty.textContent = 'Ошибка загрузки данных кадра';
+    }
+  }
+
+  function parseCSV(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length === 0) return [];
+    const header = splitCSVLine(lines[0]);
+    const idx = {
+      id: header.indexOf('id'),
+      x: header.indexOf('x_m'),
+      y: header.indexOf('y_m'),
+      z: header.indexOf('z_m'),
+      active: header.indexOf('active'),
+      body: header.indexOf('body'),
+      mass: header.indexOf('mass_kg'),
+      material: header.indexOf('material'),
+      layer: header.indexOf('layer'),
+      rho: header.indexOf('rho_kg_m3'),
+      speed: header.indexOf('speed_m_s'),
+      time: header.indexOf('time_s'),
+    };
+
+    const useHeader = idx.id !== -1 && idx.x !== -1 && idx.y !== -1 && idx.z !== -1 && idx.active !== -1;
+
+    const optNum = (parts, i) => {
+      if (i === -1 || i >= parts.length || parts[i] === '') return undefined;
+      const n = Number(parts[i]);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const out = [];
+    for (let i = 1; i < lines.length; i++) {
+      const parts = splitCSVLine(lines[i]);
+      if (parts.length === 0) continue;
+      let rec;
+      if (useHeader) {
+        rec = {
+          id: parts[idx.id],
+          x: toNum(parts[idx.x]),
+          y: toNum(parts[idx.y]),
+          z: toNum(parts[idx.z]),
+          active: parts[idx.active],
+          body: optNum(parts, idx.body),
+          mass: optNum(parts, idx.mass),
+          material: optNum(parts, idx.material),
+          layer: optNum(parts, idx.layer),
+          density: optNum(parts, idx.rho),
+          speed: optNum(parts, idx.speed),
+          time: optNum(parts, idx.time),
+        };
+      } else {
+
+        rec = {
+          id: parts[0],
+          x: toNum(parts[1]),
+          y: toNum(parts[2]),
+          z: toNum(parts[3]),
+          active: parts[4],
+        };
+      }
+      out.push(rec);
+    }
+    return out;
+  }
+
+  function splitCSVLine(line) {
+    const res = [];
+    let cur = '';
+    let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = false;
+        } else cur += ch;
+      } else {
+        if (ch === ',') { res.push(cur); cur = ''; }
+        else if (ch === '"') { inQ = true; }
+        else cur += ch;
+      }
+    }
+    res.push(cur);
+    return res.map(s => s.trim());
+  }
+
+  function renderTable(rows) {
+    clearNode(el.tableBody);
+    if (!rows.length) {
+      el.tableEmpty.hidden = false;
+      el.tableEmpty.textContent = 'Кадр не содержит наблюдений';
+      return;
+    }
+    el.tableEmpty.hidden = true;
+
+    const frag = document.createDocumentFragment();
+    for (const r of rows.slice(0, 100)) {
+      const tr = document.createElement('tr');
+
+      const tdId = document.createElement('td');
+      tdId.textContent = r.id != null ? String(r.id) : '';
+      tdId.title = tdId.textContent;
+
+      const tdX = document.createElement('td');
+      tdX.className = 'num';
+      tdX.textContent = formatNum(r.x);
+      tdX.title = tdX.textContent;
+
+      const tdY = document.createElement('td');
+      tdY.className = 'num';
+      tdY.textContent = formatNum(r.y);
+      tdY.title = tdY.textContent;
+
+      const tdZ = document.createElement('td');
+      tdZ.className = 'num';
+      tdZ.textContent = formatNum(r.z);
+      tdZ.title = tdZ.textContent;
+
+      const tdA = document.createElement('td');
+      tdA.textContent = r.active != null ? String(r.active) : '';
+      tdA.title = tdA.textContent;
+
+      tr.appendChild(tdId);
+      tr.appendChild(tdX);
+      tr.appendChild(tdY);
+      tr.appendChild(tdZ);
+      tr.appendChild(tdA);
+      frag.appendChild(tr);
+    }
+    el.tableBody.appendChild(frag);
+  }
+
+  function updateFrameControls() {
+    if (frameCount <= 0) return;
+    el.slider.value = String(currentFrameIndex);
+    el.prevBtn.disabled = currentFrameIndex <= 0;
+    el.nextBtn.disabled = currentFrameIndex >= frameCount - 1;
+    updateFrameLabel(currentFrameIndex, frameCount);
+  }
+
+  function seekTo(index) {
+    stopPlayback();
+    if (!currentRunId || !currentManifest) return;
+    if (frameCount <= 0) return;
+    const clamped = Math.max(0, Math.min(frameCount - 1, index));
+    if (clamped === currentFrameIndex) {
+
+      updateFrameControls();
+      return;
+    }
+    currentFrameIndex = clamped;
+    updateFrameControls();
+    loadFrame(currentRunId, clamped);
+  }
+
+  el.refreshBtn.addEventListener('click', () => {
+    loadRuns();
+  });
+
+  el.runSelect.addEventListener('change', () => {
+    const val = el.runSelect.value;
+    if (!val) {
+      resetRunView();
+      clearStatus();
+      return;
+    }
+    loadManifest(val);
+  });
+
+  el.slider.addEventListener('input', () => {
+    const idx = parseInt(el.slider.value, 10);
+    if (!isNaN(idx)) seekTo(idx);
+  });
+
+  el.prevBtn.addEventListener('click', () => {
+    seekTo(currentFrameIndex - 1);
+  });
+
+  el.nextBtn.addEventListener('click', () => {
+    seekTo(currentFrameIndex + 1);
+  });
+
+  el.slider.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      seekTo(currentFrameIndex - 1);
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      seekTo(currentFrameIndex + 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      seekTo(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      seekTo(frameCount - 1);
+    }
+  });
+
+  loadRuns();
+})();
+</script>
+</body>
+</html>
