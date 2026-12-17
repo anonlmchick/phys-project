@@ -21,6 +21,3 @@ python3 -m venv .venv
 ```
 
 Готовый файл — `impact/Earth-Theia-3h.mp4`.
-# phys-project
-# phys-project
-# phys-project
